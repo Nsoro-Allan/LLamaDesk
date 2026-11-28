@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Rust engine daemon + bundled sidecar
+/daemon/target/
+/src-tauri/binaries/
+__pycache__/

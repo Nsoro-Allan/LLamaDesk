@@ -1,7 +1,7 @@
 [package]
 name = "llamadesk"
-version = "0.1.2"
-description = "Ollama Desktop GUI app."
+version = "0.2.0"
+description = "LLamaDesk: a local AI workbench (desktop app + engine daemon)."
 authors = ["Nsoro Allan"]
 edition = "2021"
 
@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+base64 = "0.22"
 tauri-plugin-stt = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

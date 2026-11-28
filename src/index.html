@@ -1,18 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>llamaDesk</title>
+<title>LLamaDesk</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="highlight-dark.css" id="hljs-theme">
 <link rel="stylesheet" href="vendor/katex.min.css">
 <link rel="shortcut icon" href="./Assets/favicon.png" type="image/x-icon">
 <script src="highlight.min.js" defer></script>
-<script src="vendor/pdf.min.js"></script>
-<script src="vendor/tesseract.min.js"></script>
-<script src="vendor/mammoth.min.js"></script>
+<script src="vendor/pdf.min.js" defer></script>
+<script src="vendor/tesseract.min.js" defer></script>
+<script src="vendor/mammoth.min.js" defer></script>
 <script src="vendor/katex.min.js" defer></script>
-<script src="vendor/katex-auto-render.min.js" defer></script>
 <script src="vendor/mermaid.min.js" defer></script>
+<script src="render.js" defer></script>
+<script src="client.js" defer></script>
+<script src="files.js" defer></script>
+<script src="core.js" defer></script>
+<script src="exporter.js" defer></script>
+<script src="dev.js" defer></script>
+<script src="library.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -28,8 +37,16 @@
     </button>
     <input class="search" id="q" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
     <div id="list"></div>
+    <button class="dl-pill" id="dlPill" type="button" hidden title="Model downloads">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+      <span class="dl-text" id="dlText">Downloading…</span>
+      <span class="dl-bar"><i id="dlBar"></i></span>
+    </button>
     <div class="side-foot">
       <div class="status" id="status"><i></i><span>Connecting…</span></div>
+      <button class="icon-btn" id="openLibrary" aria-label="Models" title="Models & downloads">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7l9 5 9-5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+      </button>
       <button class="icon-btn" id="openSettings" aria-label="Settings" title="Settings">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -48,9 +65,27 @@
       <div class="top-meta" id="topMeta" hidden>
         <span class="temp-badge" id="tempBadge" hidden>Temporary</span>
       </div>
+      <div class="top-actions">
+        <span class="load-chip" id="loadChip" hidden></span>
+        <button class="icon-btn" id="splitBtn" aria-label="Split view" aria-pressed="false" title="Split view: compare two models side by side">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></svg>
+        </button>
+        <div class="menu-wrap" id="exportWrap">
+          <button class="icon-btn" id="exportBtn" aria-label="Export chat" aria-haspopup="menu" aria-expanded="false" title="Export chat">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+          </button>
+          <div class="pop" id="exportMenu" role="menu" hidden>
+            <button type="button" role="menuitem" data-export="md">Markdown (.md)</button>
+            <button type="button" role="menuitem" data-export="pdf">PDF</button>
+          </div>
+        </div>
+        <button class="icon-btn" id="devBtn" aria-label="Advanced settings" aria-pressed="false" title="Advanced settings (Developer mode)" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        </button>
+      </div>
     </div>
 
-    <div id="scroll"><div id="thread"></div></div>
+    <div id="panes" class="panes"></div>
 
     <div class="hero">
       <div class="wordmark"><img src="./Assets/favicon.png" alt="Icon">LLamaDesk</div>
@@ -58,29 +93,20 @@
 
     <div class="composer-wrap">
       <div class="banner" id="banner" hidden></div>
+      <div class="split-hint" id="splitHint" hidden>Your message goes to both models. Each reply is generated at the same time.</div>
       <div class="composer" id="composer">
         <div id="pending"></div>
         <textarea id="input" rows="1" placeholder="What do you want to know?" aria-label="Message"></textarea>
         <div class="composer-row">
           <div class="row-left">
-            <button class="round-btn" id="attach" aria-label="Attach images or text files" title="Attach images or text files">
+            <button class="round-btn" id="attach" aria-label="Attach images or text files" title="Attach images, PDFs, Word or text files">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>
             </button>
-            <button class="round-btn" id="mic" type="button" aria-label="Voice input" title="Voice input" hidden>
-              <!-- icon set by JS -->
-            </button>
-            <button class="round-btn think-btn" id="thinkBtn" type="button" aria-label="Toggle thinking" title="Thinking on" hidden>
-              <!-- icon set by JS -->
-            </button>
+            <button class="round-btn" id="mic" type="button" aria-label="Voice input" title="Voice input" hidden></button>
+            <button class="round-btn think-btn" id="thinkBtn" type="button" aria-label="Toggle thinking" title="Thinking on" hidden></button>
           </div>
           <div class="row-right">
-            <div class="dd" id="modelDd">
-              <button type="button" class="dd-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose model">
-                <span class="dd-label" id="modelLabel">Select model</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
-              <div class="dd-menu" id="modelMenu" role="listbox" aria-label="Models"></div>
-            </div>
+            <div class="dd" id="modelDd"></div>
             <button id="send" aria-label="Send message"></button>
           </div>
         </div>
@@ -92,10 +118,30 @@
         <button class="pill" data-act="attach">Summarize a file</button>
         <button class="pill" data-act="attach">Describe an image</button>
         <button class="pill" data-act="fill" data-text="Explain in simple terms: ">Explain something</button>
+        <button class="pill" data-act="fill" data-text="Solve step by step and show the math: ">Solve a math problem</button>
       </div>
-      <div class="foot">Runs locally through Ollama. Answers can be wrong, so check anything important.</div>
+      <div class="foot">Runs locally on your machine. Answers can be wrong, so check anything important.</div>
     </div>
   </main>
+
+  <!-- Advanced settings drawer (Developer mode) -->
+  <aside id="devDrawer" class="drawer" hidden aria-label="Advanced settings">
+    <div class="drawer-head">
+      <div>
+        <h2>Advanced settings</h2>
+        <div class="drawer-sub" id="devModelName">No model selected</div>
+      </div>
+      <button class="icon-btn" id="devClose" aria-label="Close advanced settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-tabs seg" id="devTabs" role="tablist">
+      <button type="button" role="tab" data-tab="tune" aria-checked="true">Tuning</button>
+      <button type="button" role="tab" data-tab="server" aria-checked="false">Server</button>
+      <button type="button" role="tab" data-tab="logs" aria-checked="false">Logs</button>
+    </div>
+    <div class="drawer-body" id="devBody"></div>
+  </aside>
 </div>
 
 <dialog id="settings">
@@ -106,10 +152,6 @@
     </button>
   </div>
   <div class="dlg-body">
-    <div class="field">
-      <label for="base">Ollama address</label>
-      <input type="text" id="base" spellcheck="false" autocomplete="off">
-    </div>
     <div class="field">
       <label for="system">System prompt</label>
       <textarea id="system" placeholder="Optional. Example: Answer briefly and use bullet points."></textarea>
@@ -126,26 +168,62 @@
         <button type="button" role="radio" data-v="system" aria-checked="false">System</button>
       </div>
     </div>
+
+    <div class="section-title">Performance</div>
     <div class="field">
-      <label>Models</label>
-      <div class="model-manage">
-        <div class="model-pull-row">
-          <input type="text" id="pullName" placeholder="Model name (e.g. llama3.2)" spellcheck="false" autocomplete="off">
-          <button class="btn" id="pullModel" type="button">Pull</button>
-        </div>
-        <div id="pullProgress" class="field-hint" hidden></div>
-        <div id="modelManageList" class="model-manage-list"></div>
-      </div>
-      <p class="field-hint">Pull or delete models via your local Ollama. Requires Ollama to be running.</p>
+      <label for="idleSel">Unload idle models after</label>
+      <select id="idleSel" class="select">
+        <option value="0">Never</option>
+        <option value="120">2 minutes</option>
+        <option value="300">5 minutes</option>
+        <option value="600">10 minutes</option>
+        <option value="1800">30 minutes</option>
+        <option value="3600">1 hour</option>
+      </select>
+      <p class="field-hint">Models load automatically on your first message and free their memory when idle.</p>
     </div>
+    <label class="switch-row">
+      <span><b>Warm up after loading</b><small>Runs a tiny background prompt so the first reply starts faster.</small></span>
+      <span class="switch"><input type="checkbox" id="warmup"><i></i></span>
+    </label>
+    <div class="field" id="maxLoadedField">
+      <label for="maxLoaded">Models kept loaded at once</label>
+      <select id="maxLoaded" class="select"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    </div>
+
+    <div class="section-title">Engines</div>
+    <div class="field">
+      <label for="daemonBase">LLamaDesk engine address</label>
+      <input type="text" id="daemonBase" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field" id="llamaPathField">
+      <label for="llamaPath">llama.cpp location <span class="opt">(optional)</span></label>
+      <input type="text" id="llamaPath" spellcheck="false" autocomplete="off" placeholder="Folder or llama-server file. Empty = the engine LLamaDesk installs">
+      <p class="field-hint" id="llamaPathHint">Use your own llama.cpp build (for example one compiled for your GPU).</p>
+    </div>
+    <div class="field">
+      <label for="base">Ollama address <span class="opt">(optional)</span></label>
+      <input type="text" id="base" spellcheck="false" autocomplete="off">
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="refresh" type="button">Reconnect &amp; reload models</button>
+      <button class="btn" id="openLibrary2" type="button">Manage models…</button>
+    </div>
+
+    <label class="switch-row">
+      <span><b>Developer mode</b><small>Shows advanced tuning (GPU layers, batch size, flash attention, context, KV cache), server logs and the OpenAI-compatible API address.</small></span>
+      <span class="switch"><input type="checkbox" id="devMode"><i></i></span>
+    </label>
+
+    <div class="section-title">Data</div>
     <div class="field">
       <label>Chat history</label>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn" id="exportChats" type="button">Export chats</button>
+        <button class="btn" id="exportChats" type="button">Export all chats (JSON)</button>
         <button class="btn" id="importChats" type="button">Import chats</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
-      <p class="field-hint">Export or import all chats as a JSON file. On import you can merge or replace existing chats.</p>
+      <p class="field-hint">To export a single chat as Markdown or PDF, use the export button at the top of the chat.</p>
     </div>
     <div class="field">
       <label>App updates</label>
@@ -156,9 +234,25 @@
       <p class="field-hint" id="updateStatus">Checks GitHub releases for a newer version.</p>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn" id="refresh">Reload models</button>
       <button class="btn danger" id="wipe">Delete all chats</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="library">
+  <div class="dlg-head">
+    <h2>Models</h2>
+    <button class="icon-btn" id="closeLibrary" aria-label="Close">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="seg lib-tabs" id="libTabs" role="tablist">
+      <button type="button" role="tab" data-tab="installed" aria-checked="true">Installed</button>
+      <button type="button" role="tab" data-tab="discover" aria-checked="false">Discover</button>
+      <button type="button" role="tab" data-tab="downloads" aria-checked="false">Downloads <span class="count" id="libDlCount" hidden></span></button>
+    </div>
+    <div id="libBody"></div>
   </div>
 </dialog>
 
@@ -173,13 +267,13 @@
     <p id="updateDlgText" class="field-hint" style="opacity:1;font-size:14px;color:var(--ink)"></p>
     <pre id="updateDlgNotes" class="update-notes" hidden></pre>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button class="btn" id="installUpdate" type="button">Download & install</button>
+      <button class="btn" id="installUpdate" type="button">Download &amp; install</button>
       <button class="btn" id="laterUpdate" type="button">Later</button>
     </div>
     <p class="field-hint" id="updateProgress" hidden></p>
   </div>
 </dialog>
 
-<script src="app.js"></script>
+<div id="printRoot" aria-hidden="true"></div>
 </body>
 </html>

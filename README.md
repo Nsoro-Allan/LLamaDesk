@@ -1,47 +1,56 @@
 <img src="src/Assets/favicon.png" width="80" height="80" >
 
-# LLamaDesk.
+# LLamaDesk
 
-A fast, minimal **desktop** interface for chatting with your local [Ollama](https://ollama.com) models.
+A fast, simple **local AI workbench** for your desktop. LLamaDesk runs models on your own machine with deep tuning controls and
+concurrent serving, behind a clean interface that stays out of your way.
 
-LLamaDesk is built with **Tauri 2**. It runs as a native desktop application on Windows and Linux. Your prompts, files, and chat history never leave your machine.
+Built with **Tauri 2** (UI) and a **Rust engine daemon** on top of [llama.cpp](https://github.com/ggml-org/llama.cpp). Windows and Linux.
+Your prompts, files and chats never leave your machine.
 
-## Features
+## What's in 0.2
 
-- **Native desktop app** (small binary, low memory usage)
-- **Streaming responses** with a Stop button and tokens-per-second readout
-- **Voice input** (push-to-talk) powered by on-device Whisper via `tauri-plugin-stt` — works offline after a one-time model download
-- **Image input** for vision models (attach, drag & drop, or paste)
-- **Text and code file input** (`.txt`, `.md`, `.csv`, `.json`, `.py`, `.js`, and more — up to 1 MB)
-- **Word documents (`.docx`)** — in-app text extraction via Mammoth
-- **PDF text extraction** — text-layer PDFs via PDF.js; scanned PDFs via OCR (Tesseract) fallback
-- **Chat history** saved locally, with search, rename, pin, and per-chat delete
-- **Persistent document context** — files attached to a chat stay available for later messages in that chat
-- **Message queue** — type and queue the next message while the model is still generating
-- **Continue generating** on the latest reply
-- **Context length warning** with one-click summarize of older messages
-- **Custom model picker** that lists every model installed in Ollama
-- **Markdown rendering** with code blocks (syntax highlighting), tables, sequential lists, headings, **KaTeX math**, and **Mermaid diagrams**
-- **Reasoning display** (collapsible, state preserved while streaming) for models that return thinking
-- **Copy** (rendered reply, without the Reasoning block) and **Regenerate** on every reply
-- **Settings** for system prompt, temperature, Ollama address, and theme
-- **Export / import chats** as JSON (from Settings — merge or replace)
-- **Edit previous messages** — change a user message and regenerate from that point
-- **Temporary chats** — not saved to history
-- **In-app model management** — pull and delete Ollama models from Settings
-- **Responsive layout** with collapsible sidebar
+| | |
+|---|---|
+| **Decoupled engine** | Model management and inference live in a separate Rust daemon (`llamadesk-daemon`) that runs with or without the GUI. It loads/unloads models, serves requests, and exposes an **OpenAI-compatible REST API** so Continue, Open WebUI, LangChain, scripts… can use your models. The desktop app is just a client. |
+| **Developer mode** | One switch in Settings reveals an **Advanced settings** drawer: GPU layer offload (`-ngl`) with **VRAM auto-detect and suggestion**, batch / micro-batch (`-b`, `-ub`), flash attention, context length, **KV-cache quantization**, parallel chats, threads, plus live **engine logs**, hardware info and the API endpoint. |
+| **Concurrent serving** | Continuous batching: several chats and API clients generate at the same time without blocking each other. **Split view** compares two models side by side with one shared prompt. Models **warm up** after loading for a faster first token. |
+| **Practical optimizations** | Models load on demand and **unload when idle** (configurable). **Background downloads** with progress, speed, ETA, pause/resume. PDF / OCR / Word processing is fully async with progress, so the UI never blocks. |
+| **Great math display** | LaTeX renders live while the answer streams (KaTeX): `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, `\begin{align}`, matrices, cases… Multi-line equations render as one equation, currency like `$5` is not mistaken for math, code is never touched, and you can click an equation to copy its LaTeX. |
+| **Export** | Any chat to **Markdown** or **PDF** (real vector math and syntax-highlighted code). Split chats export both panes. |
+| **Still simple** | Same clean layout as before. New controls only appear when you need them. Ollama keeps working: its models are listed alongside the engine's. |
+
+## How it works
+
+```
+ ┌────────────────────────────┐        HTTP / SSE        ┌──────────────────────────────┐
+ │  LLamaDesk app (Tauri UI)  │ ───────────────────────▶ │  llamadesk-daemon (Rust)     │ ◀── OpenAI-compatible
+ │  chats, split view, drawer │ ◀─ status, downloads ──  │  lifecycle · idle unload ·   │     clients (curl, IDEs…)
+ └─────────────┬──────────────┘                          │  downloads · VRAM estimate   │
+               │ (optional, direct)                      └──────────────┬───────────────┘
+               ▼                                                        │ spawns one per loaded model
+        Ollama (if installed)                                           ▼
+                                                              llama-server (llama.cpp)
+                                                              slots = parallel chats
+```
+
+The desktop app starts the daemon for you (and stops it when you quit). If you already run a daemon on the same port, the app simply
+connects to it. If the daemon can't start, LLamaDesk still works with Ollama.
 
 ## Requirements
 
-- [Ollama](https://ollama.com/download) installed and running
-- At least one model pulled (`ollama pull llama3.2`)
-- A working microphone if you use voice input
+- Nothing else for the basics: on first launch open **Models** → **Install engine** (downloads the right llama.cpp build for your
+  machine), then **Discover** a model and download it.
+- Already use [Ollama](https://ollama.com)? Optional. Its models appear in the picker, and the engine can run the GGUF files Ollama
+  already downloaded without copying them.
+- GPU: NVIDIA, AMD and Intel GPUs work through the Vulkan build (default when a GPU is found); NVIDIA users can request the CUDA build for
+  maximum speed (`POST /api/engine/install {"variant":"cuda"}`, see [docs/API.md](docs/API.md)). Apple Silicon uses Metal. CPU-only works too.
+- A working microphone if you use voice input.
+- For vision features you need a vision-capable model (a GGUF with a matching `mmproj` file next to it, e.g. Gemma 3, Qwen2.5-VL, LLaVA).
 - For development / building from source:
   - [Node.js](https://nodejs.org/) (LTS)
   - [Rust](https://www.rust-lang.org/tools/install)
   - Platform-specific dependencies (see below and [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/))
-
-For vision features you need a vision-capable model (`llama3.2-vision`, `llava`, `gemma3`, `qwen2.5vl`, etc.).
 
 ### Linux system packages (build / from source)
 
@@ -66,48 +75,53 @@ sudo apt-get install -y \
 
 ## Download
 
-Pre-built installers are available on the [Releases](https://github.com/Nsoro-Allan/LLamaDesk/releases) page.
+Get the latest installer from the [Releases](https://github.com/Nsoro-Allan/LLamaDesk/releases) page: `.msi` / `.exe` for Windows,
+`.AppImage` / `.deb` for Linux. The engine daemon is bundled.
 
-| Platform | Package |
-|----------|---------|
-| Windows  | `.msi` / `.exe` |
-| Linux    | `.AppImage` / `.deb` |
-
-After installing, make sure Ollama is running, then open llamaDesk.
-
-## Quick start (Development)
+## Quick start (development)
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/Nsoro-Allan/LLamaDesk.git
 cd LLamaDesk
-
-# 2. Install frontend tooling
 npm install
 
-# 3. Make sure Ollama is running
-ollama serve          # skip if already running as a service
-ollama pull llama3.2  # if you don't have a model yet
+# build the engine daemon once (the app looks for it in daemon/target/)
+npm run daemon:build
 
-# 4. Run the desktop app
+# run the desktop app
 npm run tauri dev
 ```
 
-The first run compiles the Rust side (including Whisper). That can take several minutes. Later runs are much faster.
+No Rust toolchain handy, or working on the UI only? `npm run mock` serves the UI at http://127.0.0.1:1420 together with a mock
+engine and mock Ollama, so you can develop and test the whole interface in a plain browser.
 
-On first use of the microphone, the app downloads a small Whisper model (`base`) once. After that, voice input works fully offline.
+### Run the engine headless
+
+```bash
+npm run daemon                      # or: llamadesk-daemon serve
+llamadesk-daemon serve --host 0.0.0.0 --api-key mysecret --load Qwen3-8B --idle-timeout 900
+```
+
+Then point any OpenAI client at `http://127.0.0.1:11500/v1`. Full reference: [docs/API.md](docs/API.md).
+
+| Flag / env var | Meaning |
+|---|---|
+| `--host`, `--port` (`LLAMADESK_HOST`, `LLAMADESK_PORT`) | Listen address (default `127.0.0.1:11500`) |
+| `--api-key` (`LLAMADESK_API_KEY`) | Require `Authorization: Bearer …` (always use with a non-loopback host) |
+| `--data-dir` (`LLAMADESK_HOME`) | Config, models and engine (default `~/.llamadesk`) |
+| `--models-dir` (`LLAMADESK_MODELS`) | Models folder (default `~/.llamadesk/models`) |
+| `--llama-server` (`LLAMADESK_LLAMA_SERVER`) | Use your own llama.cpp build |
+| `--load MODEL` | Load a model at startup (repeatable) |
+| `--idle-timeout SECS`, `--no-warmup` | Idle unload (0 = never), disable warm-up |
 
 ## Building installers locally
 
 ```bash
-npm run tauri build
+npm run build:app
 ```
 
-Installers appear in:
-
-```
-src-tauri/target/release/bundle/
-```
+This builds the daemon, copies it to `src-tauri/binaries/` as a sidecar, and runs `tauri build` with `src-tauri/tauri.sidecar.conf.json`.
+Installers appear in `src-tauri/target/release/bundle/`:
 
 - **Windows** → `.msi` / `.exe`
 - **Linux** → `.AppImage` / `.deb`
@@ -126,17 +140,55 @@ This updates the files in `src-tauri/icons/`. Commit the generated icons so buil
 
 ## Usage
 
-| Action               | How                                              |
-|----------------------|--------------------------------------------------|
-| Send a message       | `Enter`                                          |
-| New line             | `Shift` + `Enter`                                |
-| Stop generating      | Click the stop button in the input box           |
-| **Voice input**      | Mic button next to Attach → speak → click again (or `Esc`) to transcribe |
-| Attach files         | Paperclip button, drag & drop, or paste an image |
-| Switch model         | Model name at the bottom right of the input box  |
-| New chat             | **New chat** in the sidebar                      |
-| Regenerate a reply   | Refresh icon under the latest reply              |
-| Settings             | Gear icon at the bottom of the sidebar           |
+- Pick a model in the message box, type, press **Enter** (**Shift+Enter** for a new line).
+- The first message to an unloaded model loads it automatically ("Loading …" is shown); it is unloaded again after the idle timeout.
+- **Temporary chat** isn't saved. **Pin**, **rename** (double-click) and **search** chats in the sidebar.
+- Hover a message to **edit** it and regenerate; use **Regenerate** or **Continue** under a reply. Messages typed while a reply is
+  generating are **queued**.
+- Reasoning models show their thinking in a collapsible block; the lightbulb toggles thinking on/off for models that support it.
+
+### Developer mode and advanced tuning
+
+Settings → **Developer mode**, then the sliders button in the top bar opens the drawer. Changes apply with **Apply & reload** and are
+saved per model.
+
+| Control | llama.cpp flag | What it does |
+|---|---|---|
+| GPU offload | `-ngl` | Layers on the GPU. **Auto** uses your *free* VRAM to pick the maximum that fits; the meter shows the estimate vs. what is free. |
+| Context length | `-c` | Tokens per chat. The daemon multiplies by *Parallel chats* so each chat gets the full length. |
+| Batch / Micro-batch | `-b` / `-ub` | Prompt-processing speed vs. memory. |
+| Flash attention | `-fa` | Faster, less memory on supported GPUs. Required for a quantized V cache (turned on for you). |
+| KV cache quantization | `-ctk` / `-ctv` | `q8_0` halves, `q4_0` quarters the conversation memory, letting you fit more context or layers. |
+| Parallel chats | `-np`, `--cont-batching` | How many chats generate at once. |
+| More options | `-t`, `--mlock`, `--no-mmap`, extra args | Threads, pinning, and any other `llama-server` flag. |
+
+The **Server** tab shows the OpenAI-compatible URL (with a copy-paste `curl`), loaded models (with idle countdown and *Eject*), the engine
+build and your hardware. The **Logs** tab streams the engine's output, which is the first place to look if a model won't load.
+For Ollama models the drawer offers the options Ollama accepts per request (context, GPU layers, batch).
+
+### Split view
+
+The split button in the top bar shows two panes, each with its own model. One prompt goes to both and both answer at the same time (two
+models are loaded concurrently up to *Models kept loaded at once*). Each pane keeps its own history; stats (tokens/s, time to first token)
+are shown per pane. Closing split view drops pane B.
+
+### Math and rich replies
+
+- LaTeX via KaTeX, rendered **while streaming**: `$x^2$`, `$$…$$`, `\(…\)`, `\[…\]`, and bare `\begin{align}…\end{align}`,
+  `pmatrix`, `cases`, … Fenced `latex` / `math` blocks too. Dollar amounts like "$5 and $10" stay text; code is never parsed as math.
+- **Click an equation to copy its LaTeX.** The **Copy** button copies the reply's Markdown source (not garbled rendered text).
+- Tables (alignment, math in cells), nested and task lists, syntax-highlighted code with copy buttons, and ` ```mermaid ` diagrams.
+
+### Export
+
+The export button (top bar) saves the chat as **Markdown** (math stays LaTeX, reasoning in `<details>`) or **PDF** (opens the system
+print dialog, choose *Save as PDF*; uses a light, print-friendly theme with vector math). Split chats export both panes.
+
+### Models and downloads
+
+**Models** (sidebar, layers icon): *Installed* (load/eject/delete), *Discover* (Hugging Face GGUF search, download by link, pull from
+Ollama) and *Downloads*. Downloads run in the background with speed/ETA, resume after interruptions, and show as a pill in the sidebar.
+Set `HF_TOKEN` in the daemon's environment for gated repositories.
 
 ### Voice input
 
@@ -148,63 +200,56 @@ This updates the files in `src-tauri/icons/`. Commit the generated icons so buil
 
 ### Attachments
 
-- **Images** are resized (max side 1280 px), converted to JPEG, and sent to Ollama. The selected model must support vision.
-- **Text files** up to 1 MB are inserted into the message as fenced blocks.
-- **Word (`.docx`)** — text extracted in-app via Mammoth (up to 20 MB; ~200k characters).
-- **PDFs** are extracted in-app:
-  - Text PDFs: embedded text via PDF.js
-  - Scanned / image PDFs: OCR via Tesseract.js (first OCR may download language data; later use is cached)
-  - Limits: 40 MB file size, first 25 pages, ~100k characters
-- **Math & diagrams** in replies: `$inline$` / `$$display$$` via KaTeX; ` ```mermaid ` fenced blocks via Mermaid.
+All attachment processing is asynchronous with a progress chip per file (cancel with ×); **Send** waits until files are ready.
 
+- **Images** are resized (max side 1280 px), converted to JPEG, and sent as OpenAI image parts. The model must support vision.
+- **Text files** up to 1 MB are attached to the chat.
+- **Word (`.docx`)** — text extracted in a Web Worker (up to 20 MB; ~200k characters).
+- **PDFs**: embedded text via PDF.js; pages **without** a text layer are OCR'd with Tesseract.js (only those pages, one reused worker).
+  First OCR downloads language data (needs internet once). Limits: 40 MB, first 25 pages, ~100k characters.
+- Attached documents live in the chat's system context once, so follow-up questions still see them without paying for them twice.
 
 ## Configuration
 
-Open **Settings** from the sidebar.
-
-| Setting          | Description                                | Default                  |
-|------------------|--------------------------------------------|--------------------------|
-| Ollama address   | Base URL of the Ollama server              | `http://localhost:11434` |
-| System prompt    | Instruction sent before every conversation | empty                    |
-| Temperature      | Sampling temperature (0 – 2)               | `0.7`                    |
-| Theme            | Dark / Light / System                      | Dark                     |
-
-Settings and chats are stored in the app’s local storage.
+- **Settings → Performance**: idle-unload timeout, warm-up, how many models stay loaded.
+- **Settings → Engines**: the daemon address (default `http://127.0.0.1:11500`) and the Ollama address (default `http://localhost:11434`).
+- Settings and chat history are stored locally (browser storage); engine config is in `~/.llamadesk/config.json`.
 
 ## Project structure
 
 ```
 LLamaDesk/
-├── src/                         # Frontend (HTML, CSS, JS)
-│   ├── index.html
-│   ├── app.js
-│   ├── style.css
-│   ├── highlight.min.js         # Code syntax highlighting
-│   ├── highlight-dark.css
-│   ├── highlight-light.css
-│   ├── vendor/                  # PDF.js, Tesseract, Mammoth, KaTeX, Mermaid
-│   │   ├── pdf.min.js
-│   │   ├── pdf.worker.min.js
-│   │   ├── tesseract.min.js
-│   │   ├── mammoth.min.js
-│   │   ├── katex.min.js / katex.min.css / fonts/
-│   │   └── mermaid.min.js
-│   └── Assets/
-│       └── favicon.png
-├── src-tauri/                   # Tauri / Rust backend
-│   ├── src/
-│   ├── icons/
-│   ├── capabilities/
-│   ├── Cargo.toml               # Includes tauri-plugin-stt
-│   └── tauri.conf.json
-├── .github/
-│   └── workflows/
-│       └── release.yml          # GitHub Actions release pipeline
-├── package.json
-├── package-lock.json
-├── LICENSE
-└── README.md
+├── src/                      Frontend (plain HTML/CSS/JS, no build step)
+│   ├── index.html, style.css
+│   ├── app.js                Chat UI: panes/split view, sending, sidebar, settings, updater
+│   ├── core.js               Shared state, storage, toasts, icons
+│   ├── render.js             Markdown + LaTeX renderer (incremental, streaming-safe)
+│   ├── client.js             Engine (OpenAI + admin API) and Ollama clients, SSE/NDJSON
+│   ├── files.js, workers/    Async PDF / DOCX / OCR / image pipeline
+│   ├── dev.js                Developer-mode advanced settings drawer
+│   ├── library.js            Models, Hugging Face discovery, downloads
+│   ├── exporter.js           Markdown / PDF export
+│   └── vendor/               KaTeX, Mermaid, PDF.js, Tesseract.js, Mammoth (bundled, offline)
+├── daemon/                   Rust engine daemon (llamadesk-daemon)
+│   └── src/                  main · runtime (lifecycle) · openai · admin · downloads · engine
+│                             · models · gguf · estimate · hardware · config · state · util
+├── src-tauri/                Tauri shell: starts/stops the daemon, native save dialog, updater
+├── scripts/build-daemon.mjs  Builds the daemon as a Tauri sidecar
+├── tests/                    Unit, client, and end-to-end tests + mock engine (see below)
+├── docs/API.md               Engine API reference
+└── .github/workflows/        Release automation
 ```
+
+## Development and tests
+
+```bash
+npm test                      # renderer + client unit tests (Node ≥ 20, no dependencies)
+python3 tests/e2e.py          # full UI test in headless Chromium against the mock engine
+                              #   (pip install playwright reportlab python-docx pillow; playwright install chromium)
+npm run daemon:test           # Rust unit tests: GGUF parsing, VRAM estimate, flag builder, asset picker, …
+```
+
+`tests/mock-server.mjs` (`npm run mock`) is a stand-in for the daemon and Ollama; it follows [docs/API.md](docs/API.md).
 
 ## Releasing (GitHub Actions)
 
@@ -219,79 +264,51 @@ Releases are built automatically for **Windows** and **Linux** via GitHub Action
 3. Create and push a version tag:
 
 ```bash
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The workflow will:
 
 - Install Linux build deps (including `libasound2-dev` and `cmake` for STT)
+- Build the engine daemon and bundle it as a sidecar next to the app
 - Build Windows (`.msi` / `.exe`) and Linux (`.AppImage` / `.deb`) installers
 - Create a GitHub Release and attach the installers
 
 You can also trigger the workflow manually from the **Actions** tab → **Release** → **Run workflow**.
 
-## How it works
-
-llamaDesk talks directly to your local Ollama instance:
-
-| Endpoint         | Purpose                                           |
-|------------------|---------------------------------------------------|
-| `GET /api/tags`  | List installed models                             |
-| `POST /api/show` | Check whether a model supports vision             |
-| `POST /api/chat` | Stream the model’s reply (newline-delimited JSON) |
-
-Voice input is handled by the native STT plugin (Whisper). Audio never leaves your machine after the optional one-time model download.
-
-Because it runs as a desktop app, there are **no CORS or origin issues**. It connects to `http://localhost:11434` (or whatever address you set in Settings).
-
 ## Troubleshooting
 
-**"Can't reach Ollama"**  
-- Make sure Ollama is running: `ollama serve` or check the system service.  
-- Verify the address in Settings (default is `http://localhost:11434`).  
-- Test with: `curl http://localhost:11434/api/tags`
-
-**No models appear**  
-Run `ollama pull llama3.2` (or any other model), then click **Reload models** in Settings.
-
-**Image answers are empty / poor**  
-The current model probably does not support vision. Switch to a vision model.
-
-**Voice input / microphone**  
-- Allow microphone access when the OS asks.  
-- On first use, wait for the Whisper model download to finish (~75 MB).  
-- Linux builds need `libasound2-dev` at compile time (included in the release workflow).  
-- If transcription fails with “no speech”, speak a bit longer or check that the correct mic is selected in the OS.
-
-**Linux build fails with `Package 'alsa' not found`**  
-Install ALSA and build tools:
-
-```bash
-sudo apt-get install -y libasound2-dev build-essential cmake pkg-config
-```
-
-**Build fails (general)**  
-Ensure you have installed all [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS and that Rust is up to date (`rustup update`). The first compile of Whisper can take several minutes.
-
-**GitHub Actions release not appearing**  
-- Confirm `.github/workflows/release.yml` is on the `main` branch.  
-- Make sure the workflow has not been disabled.  
-- Push a `v*` tag (e.g. `v0.1.1`) to trigger a release.
+- **"No engine is running"**: the app couldn't start `llamadesk-daemon`. In development run `npm run daemon:build` first. Or start it
+  yourself (`npm run daemon`); the app will connect to it.
+- **"LLamaDesk needs the llama.cpp engine"**: press *Install engine* (Models → Installed), or point **Settings → Engines → llama.cpp location**
+  at your own `llama-server` (file or folder), or start the daemon with `--llama-server`. The installer looks through the most recent llama.cpp
+  releases for the newest one that has a build for your platform, so it doesn't depend on which release GitHub marks as "latest".
+- **A model fails to load**: open Developer mode → **Logs**. Usually it is out of memory: lower *Context length* or *Parallel chats*, set
+  the KV cache to `q8_0`, or reduce GPU layers (the meter turns red when the estimate exceeds free VRAM).
+- **Ollama models don't run in the engine**: the engine can only run models llama.cpp supports. Very new architectures that Ollama
+  implements itself may fail to load. Use them through the Ollama entry in the model picker instead.
+- **Slow on an NVIDIA GPU**: the default Windows build uses Vulkan. Install the CUDA build (`POST /api/engine/install {"variant":"cuda"}`) for the best speed.
+- **PDF export**: choose "Save as PDF" in the print dialog. (macOS WebViews may not show a print dialog; use Markdown export there.)
+- **OCR never finishes offline**: the first OCR run downloads language data from a CDN; connect once to cache it.
+- **Port 11500 in use**: another daemon is running (the app will use it), or change the port in Settings → Engines and start the daemon with `--port`.
 
 ## Privacy
 
-llamaDesk only talks to the Ollama address you configure. Voice models are downloaded from Hugging Face once and then used offline. The app loads no analytics or tracking. All chats stay on your machine.
+The app talks only to the engine at the address you configure (and to Ollama if you use it). The engine reaches the internet only when you
+ask it to: Hugging Face (model search and downloads), GitHub (llama.cpp engine download; app updates), and the Tesseract language-data CDN
+for the first OCR. Voice models are downloaded from Hugging Face once and then used offline. No analytics, no tracking. All chats stay on
+your machine. Browsers can't use the engine from other websites (see the security model in [docs/API.md](docs/API.md)).
 
 ## Contributing
 
 Contributions are welcome.
 
 1. Fork the repository and create a branch.
-2. Test on at least one desktop platform.
+2. Run `npm test` and `python3 tests/e2e.py` (and `npm run daemon:test` if you touched the daemon). Test on at least one desktop platform.
 3. Open a pull request describing the change.
 
-Bug reports and feature ideas are appreciated. Please include your OS, Ollama version, and the model you were using.
+Bug reports and feature ideas are appreciated. Please include your OS, GPU, the llama.cpp version (Developer mode → Server), the model, and the engine log.
 
 ## Auto-updates
 
@@ -330,4 +347,5 @@ git push origin v0.1.2
 3. Wait for the **Release** workflow to finish. Users on a signed build can then update in-app.
 
 ## License
+
 Released under the [MIT License](LICENSE).

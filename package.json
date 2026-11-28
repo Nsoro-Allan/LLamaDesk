@@ -1,10 +1,18 @@
 {
   "name": "llamadesk",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "daemon": "cargo run --release --manifest-path daemon/Cargo.toml -- serve",
+    "daemon:build": "cargo build --release --manifest-path daemon/Cargo.toml",
+    "daemon:dev": "cargo build --manifest-path daemon/Cargo.toml",
+    "daemon:test": "cargo test --manifest-path daemon/Cargo.toml",
+    "build:app": "node scripts/build-daemon.mjs && tauri build --config src-tauri/tauri.sidecar.conf.json",
+    "mock": "node tests/mock-server.mjs",
+    "test": "node --test tests/render.test.cjs tests/client.test.cjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

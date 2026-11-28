@@ -46,7 +46,9 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: |
+            ./src-tauri -> target
+            ./daemon -> target
 
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -66,6 +68,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      - name: Build the engine daemon (bundled as a sidecar)
+        run: node scripts/build-daemon.mjs
+
       - name: Build and upload release assets
         uses: tauri-apps/tauri-action@v1
         env:
@@ -74,24 +79,24 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '0.1.2') }}
-          releaseName: LLamaDesk ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.2' }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '0.2.0') }}
+          releaseName: LLamaDesk ${{ github.ref_type == 'tag' && github.ref_name || 'v0.2.0' }}
           releaseBody: |
-            ## LLamaDesk ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.2' }}
+            ## LLamaDesk ${{ github.ref_type == 'tag' && github.ref_name || 'v0.2.0' }}
 
             Download the installer for your platform below.
 
             - **Windows**: `.msi` or `.exe`
             - **Linux**: `.AppImage` or `.deb`
 
-            ### Requirements
-            - [Ollama](https://ollama.com) must be installed and running
-            - At least one model pulled (`ollama pull llama3.2`)
+            ### Getting started
+            - LLamaDesk ships its own engine daemon. On first launch, open **Models** and let it install the llama.cpp engine, then download a model.
+            - Already use [Ollama](https://ollama.com)? Its models are listed too, and chats with them keep working.
 
             The app can check for updates automatically from this release (`latest.json`).
 
             See the [README](https://github.com/Nsoro-Allan/LLamaDesk#readme) for full documentation.
           releaseDraft: false
           prerelease: false
-          args: ${{ matrix.args }}
+          args: --config src-tauri/tauri.sidecar.conf.json ${{ matrix.args }}
           uploadUpdaterJson: true
