@@ -379,7 +379,7 @@
   function reconcilePaneModels() {
     const stored = (k) => {
       const v = store.get(k, '');
-      return v && v.indexOf('::') < 0 ? 'ollama::' + v : v;       // migrate pre-0.2 plain Ollama names
+      return v && v.indexOf('::') < 0 ? 'ollama::' + v : v;    
     };
     const pick = (avoid) => {
       const cand = state.models.filter((m) => m.key !== avoid);

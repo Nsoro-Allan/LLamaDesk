@@ -56,7 +56,7 @@ pub type Shared = Arc<AppState>;
 impl AppState {
     pub fn new(data_dir: PathBuf, cfg_path: PathBuf, exe_dir: PathBuf, cfg: Persisted) -> AppState {
         let http = reqwest::Client::builder()
-            .user_agent("llamadesk-daemon/0.2")
+            .user_agent("llamadesk-daemon/0.3")
             .connect_timeout(Duration::from_secs(10))
             .build()
             .expect("failed to build HTTP client");

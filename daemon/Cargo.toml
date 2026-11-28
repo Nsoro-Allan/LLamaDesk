@@ -1,6 +1,6 @@
 [package]
 name = "llamadesk-daemon"
-version = "0.2.0"
+version = "0.3.0"
 description = "LLamaDesk engine daemon: model lifecycle, continuous batching and an OpenAI-compatible API on top of llama.cpp"
 authors = ["Nsoro Allan"]
 edition = "2021"
