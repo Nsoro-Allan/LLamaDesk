@@ -8,7 +8,7 @@ concurrent serving, behind a clean interface that stays out of your way.
 Built with **Tauri 2** (UI) and a **Rust engine daemon** on top of [llama.cpp](https://github.com/ggml-org/llama.cpp). Windows and Linux.
 Your prompts, files and chats never leave your machine.
 
-## What's in 0.2
+## What's in 0.3
 
 | | |
 |---|---|
