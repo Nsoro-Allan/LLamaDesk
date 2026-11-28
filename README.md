@@ -265,7 +265,7 @@ Releases are built automatically for **Windows** and **Linux** via GitHub Action
 
 ```bash
 git tag v0.3.0
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 The workflow will:
