@@ -1,5 +1,5 @@
 # .github/workflows/release.yml
-# Build and publish llamaDesk for Windows and Linux (with updater artifacts)
+
 
 name: Release
 
