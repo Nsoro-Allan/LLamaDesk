@@ -86,7 +86,7 @@ jobs:
             Download the installer for your platform below.
 
             - **Windows**: `.msi` or `.exe`
-            - **Linux**: `.AppImage` or `.deb`
+            - **Linux**: `.AppImage` or `.deb` or `.rpm`
 
             ### Getting started
             - LLamaDesk ships its own engine daemon. On first launch, open **Models** and let it install the llama.cpp engine, then download a model.
